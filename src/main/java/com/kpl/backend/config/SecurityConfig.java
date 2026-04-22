@@ -60,27 +60,32 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            .csrf(csrf -> csrf.disable())
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                // 公开接口（无需认证）
-                .requestMatchers("/auth/**").permitAll()
-                .requestMatchers("/ai/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/teams/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/matches/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/news/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/videos/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/community/posts/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/matches/sync").permitAll() 
-                .requestMatchers(HttpMethod.POST, "/teams/**/players/sync").permitAll()
-                // 管理员接口
-                .requestMatchers("/admin/**").hasRole("ADMIN")
-                // 其余需要认证
-                .anyRequest().authenticated()
-            )
-            .authenticationProvider(authenticationProvider())
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        // ✅ 修复1：放行跨域预检 OPTIONS 请求（解决403）
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        // ✅ 修复2：所有接口添加 /api 前缀（和前端匹配）
+                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/ai/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/teams/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/matches/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/news/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/videos/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/community/posts/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/matches/sync").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/teams/**/players/sync").permitAll()
+
+                        // 管理员接口
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+
+                        // 其余需要登录
+                        .anyRequest().authenticated()
+                )
+                .authenticationProvider(authenticationProvider())
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
