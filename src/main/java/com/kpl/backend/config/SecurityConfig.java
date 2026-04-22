@@ -3,7 +3,6 @@ package com.kpl.backend.config;
 import com.kpl.backend.security.JwtAuthenticationFilter;
 import com.kpl.backend.security.CustomUserDetailsService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -36,9 +35,6 @@ public class SecurityConfig {
     @Autowired
     private CustomUserDetailsService userDetailsService;
 
-    @Value("${cors.allowed-origins}")
-    private String allowedOrigins;
-
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -61,13 +57,14 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                // 🔥 开启跨域（已配置全局允许所有）
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // ✅ 修复1：放行跨域预检 OPTIONS 请求（解决403）
+                        // 放行跨域预检请求
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        // ✅ 修复2：所有接口添加 /api 前缀（和前端匹配）
+                        // ✅ 公开接口（带/api前缀，修复403）
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/ai/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/teams/**").permitAll()
@@ -81,7 +78,7 @@ public class SecurityConfig {
                         // 管理员接口
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
-                        // 其余需要登录
+                        // 其他接口需要登录
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())
@@ -90,13 +87,18 @@ public class SecurityConfig {
         return http.build();
     }
 
+    // 🔥 核心修改：允许所有域名跨域（无任何限制）
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+        // ✅ 允许所有来源跨域（* 代表任何人都能访问）
+        configuration.setAllowedOrigins(Arrays.asList("*"));
+        // ✅ 允许所有请求方法
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
+        // ✅ 允许所有请求头
         configuration.setAllowedHeaders(List.of("*"));
-        configuration.setAllowCredentials(true);
+        // 因为允许了全部来源，这里设为false（兼容所有跨域场景）
+        configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
